@@ -209,12 +209,8 @@ pub const VERSION: RuntimeVersion = RuntimeVersion {
 	system_version: 1,
 };
 
-/// Consensus/timing constants, kept local rather than sourced from
-/// `system_parachains_constants::paseo::consensus`: this runtime uses the base async-backing
-/// parameters (`BLOCK_PROCESSING_VELOCITY = 1`, `RELAY_PARENT_OFFSET = 1`), not the
-/// `elastic_scaling` variant (`BLOCK_PROCESSING_VELOCITY = 3`, `RELAY_PARENT_OFFSET = 1`) that
-/// the other system chains have since moved to — switching would be a real, untested change to
-/// this chain's block-authoring/collation timing, not just deduplication.
+/// Consensus/timing constants for Bulletin's deployed single-core async-backing configuration:
+/// one block per relay block and no relay-parent offset.
 const BLOCK_PROCESSING_VELOCITY: u32 = 1;
 /// Relay chain slot duration, in milliseconds.
 const RELAY_CHAIN_SLOT_DURATION_MILLIS: u32 = 6000;
@@ -226,11 +222,9 @@ const MAXIMUM_BLOCK_WEIGHT: Weight = Weight::from_parts(
 	WEIGHT_REF_TIME_PER_SECOND.saturating_mul(2),
 	cumulus_primitives_core::relay_chain::MAX_POV_SIZE as u64,
 );
-/// Build one relay block behind the tip so a depth-1 relay fork cannot orphan parachain blocks.
-/// Collators must use slot-based authoring before this runtime is enacted.
-const RELAY_PARENT_OFFSET: u32 = 1;
-/// Maximum number of blocks accepted but not yet included into the relay chain. Inclusion is
-/// observed one relay parent behind the tip, so account for the additional pending blocks.
+/// Preserve authoring at the relay tip, matching the deployed Bulletin runtime.
+const RELAY_PARENT_OFFSET: u32 = 0;
+/// Maximum number of blocks accepted but not yet included into the relay chain.
 const UNINCLUDED_SEGMENT_CAPACITY: u32 = (3 + RELAY_PARENT_OFFSET) * BLOCK_PROCESSING_VELOCITY;
 
 /// Time-related, computed from this runtime's actual 6s block time (`MILLISECS_PER_BLOCK` above),

@@ -80,13 +80,13 @@ fn unpaid_xcm_rejects_untrusted_alias_to_an_authorizer() {
 }
 
 #[test]
-fn slot_based_collation_reports_the_enforced_relay_parent_offset() {
+fn relay_parent_offset_matches_the_deployed_configuration() {
 	use frame_support::traits::Get;
 	type Offset = <Runtime as cumulus_pallet_parachain_system::Config>::RelayParentOffset;
 	let reported = <Runtime as cumulus_primitives_core::runtime_decl_for_relay_parent_offset_api::RelayParentOffsetApi<
 		bulletin_paseo_runtime::Block,
 	>>::relay_parent_offset();
-	assert_eq!(reported, 1);
+	assert_eq!(reported, 0);
 	assert_eq!(reported, <Offset as Get<u32>>::get());
 }
 
