@@ -15,14 +15,17 @@
 
 use super::*;
 use crate::parameters::{
-	AccountsApiAllowance, LiteNotificationSlotsPerPeriod, LitePaidRegistrationPeriod,
-	LitePaidRegistrationThreshold, LitePaidRegistrationsPerPeriod, LitePersonRegistrationFee,
-	LitePersonStatementLimit, LiteStmtStoreSlotsPerPeriod, LongTermStorageAllowanceForLitePeople,
-	LongTermStorageAllowanceForPeople, LongTermStorageClaimsPerPeriod, LongTermStorageCleanupLimit,
-	LongTermStorageGraceWindow, LongTermStoragePeriodDuration, MaxLitePeople,
-	NotificationAllowance, NotificationPeriodDuration, NotificationSlotsPerPeriod,
-	PeopleAirdropsPrizeSource, PersonStatementLimit, PlayerStatementLimit, StmtStoreCleanupLimit,
-	StmtStoreGraceWindow, StmtStoreSlotsPerPeriod,
+	AccountsApiAllowance, CoinageMaxFreeUnloadTokensPerTimePeriod, CoinageMaximumAge,
+	CoinageUnloadTokenAllowancePerTimePeriodForLitePeople,
+	CoinageUnloadTokenAllowancePerTimePeriodForPeople, LiteNotificationSlotsPerPeriod,
+	LitePaidRegistrationPeriod, LitePaidRegistrationThreshold, LitePaidRegistrationsPerPeriod,
+	LitePersonRegistrationFee, LitePersonStatementLimit, LiteStmtStoreSlotsPerPeriod,
+	LongTermStorageAllowanceForLitePeople, LongTermStorageAllowanceForPeople,
+	LongTermStorageClaimsPerPeriod, LongTermStorageCleanupLimit, LongTermStorageGraceWindow,
+	LongTermStoragePeriodDuration, MaxLitePeople, NotificationAllowance,
+	NotificationPeriodDuration, NotificationSlotsPerPeriod, PeopleAirdropsPrizeSource,
+	PersonStatementLimit, PlayerStatementLimit, StmtStoreCleanupLimit, StmtStoreGraceWindow,
+	StmtStoreSlotsPerPeriod,
 };
 use codec::{Decode, Encode, MaxEncodedLen};
 use enumflags2::{bitflags, BitFlags};
@@ -276,8 +279,7 @@ use paseo_runtime_constants::system_parachain::AssetHubParaId;
 #[cfg(feature = "runtime-benchmarks")]
 use paseo_runtime_constants::system_parachain::ASSET_HUB_ID;
 use sp_runtime::{
-	traits::{ConstI8, ConstU16},
-	BoundedVec, DispatchResult, MultiSignature, MultiSigner, Percent,
+	traits::ConstI8, BoundedVec, DispatchResult, MultiSignature, MultiSigner, Percent,
 };
 use sp_statement_store::StatementAllowance;
 use verifiable::{ring::bandersnatch::BandersnatchVrfVerifiable, GenerateVerifiable};
@@ -1961,7 +1963,7 @@ impl indiv_pallet_coinage::Config for Runtime {
 	type WeightInfo = weights::indiv_pallet_coinage::WeightInfo<Runtime>;
 	#[cfg(feature = "runtime-benchmarks")]
 	type BenchmarkHelper = CoinageBenchHelper;
-	type MaximumAge = ConstU16<16>;
+	type MaximumAge = CoinageMaximumAge;
 	type NativeFungible = Balances;
 	// Widened from `AssetsWithHolder`; see `NativeAndAssets` above.
 	type Fungibles = NativeAndAssets;
@@ -1995,18 +1997,19 @@ impl indiv_pallet_coinage::Config for Runtime {
 	// COMPILE — they would just mean 0.0002 PAS and 0.00005 PAS, far below any real unload fee,
 	// giving every person and lite person ZERO free unloads with no error anywhere.
 	//
-	// The values below are upstream's. They are NOT a translation of Paseo's old economics:
-	// Paseo's people:lite ratio was 4:1 ($2.00 / $0.50); upstream's is 2:1. Nobody has
-	// calibrated a PAS-denominated free-unload budget for Paseo. MUST be sanity-checked
-	// against the actual native unload fee before enactment.
+	// The defaults (`parameters::dynamic_params::coinage`) are upstream's. They are NOT a
+	// translation of Paseo's old economics: Paseo's people:lite ratio was 4:1 ($2.00 / $0.50);
+	// upstream's is 2:1. Nobody has calibrated a PAS-denominated free-unload budget for Paseo.
+	// MUST be sanity-checked against the actual native unload fee; governance can now adjust
+	// them through `pallet_parameters`.
 	// ####################################################################################
-	// Allowance of 20 whole native tokens per period (fee is dynamic based on multiplier).
-	type UnloadTokenAllowancePerTimePeriodForPeople = ConstU128<{ 20 * UNITS }>;
-	// Allowance of 10 whole native tokens per period (fee is dynamic based on multiplier).
-	type UnloadTokenAllowancePerTimePeriodForLitePeople = ConstU128<{ 10 * UNITS }>;
-	// Bumped temporarily; revisit once the wallet handles `maxFee` and the
+	type UnloadTokenAllowancePerTimePeriodForPeople =
+		CoinageUnloadTokenAllowancePerTimePeriodForPeople;
+	type UnloadTokenAllowancePerTimePeriodForLitePeople =
+		CoinageUnloadTokenAllowancePerTimePeriodForLitePeople;
+	// Default bumped temporarily; revisit once the wallet handles `maxFee` and the
 	// "user ran out of free unloads" UX.
-	type MaxFreeUnloadTokensPerTimePeriod = ConstU32<1000>;
+	type MaxFreeUnloadTokensPerTimePeriod = CoinageMaxFreeUnloadTokensPerTimePeriod;
 	// Replaces the separate `LitePeopleProof` / `PeopleProof` pair.
 	type MembershipProof = People;
 	// Bound to the on-chain AMM, as both reference integrations do: individuality v0.3.1's

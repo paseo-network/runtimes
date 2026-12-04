@@ -27,7 +27,7 @@
 use crate::{ExistentialDeposit, *};
 use frame_support::{
 	dynamic_params::{dynamic_pallet_params, dynamic_params},
-	traits::{ConstU32, EnsureOrigin, EnsureOriginWithArg},
+	traits::{ConstU16, ConstU32, EnsureOrigin, EnsureOriginWithArg},
 	PalletId,
 };
 use indiv_pallet_resources::types::LongTermStorageAllocation;
@@ -144,6 +144,27 @@ pub mod dynamic_params {
 		#[codec(index = 4)]
 		pub static MaxLitePeople: u32 = 100_000;
 	}
+
+	/// Coinage coin lifetime and free unload token allowances.
+	#[dynamic_pallet_params]
+	#[codec(index = 4)]
+	pub mod coinage {
+		// Indices 0 and 1 are upstream's `LoadDepositPrice` and `InstanceCreationDeposit`. This
+		// runtime keeps those deposits as `storage` parameters in `people.rs`; the indices stay
+		// free so they can move here under upstream's encoding.
+		/// Number of transfers and splits after which a coin must be recycled.
+		#[codec(index = 2)]
+		pub static MaximumAge: u16 = 16;
+		/// Free unload token budget of a person per time period, in PAS.
+		#[codec(index = 3)]
+		pub static UnloadTokenAllowancePerTimePeriodForPeople: Balance = 20 * UNITS;
+		/// Free unload token budget of a lite person per time period, in PAS.
+		#[codec(index = 4)]
+		pub static UnloadTokenAllowancePerTimePeriodForLitePeople: Balance = 10 * UNITS;
+		/// Upper bound on the free unload tokens per time period, whatever the unload fee.
+		#[codec(index = 5)]
+		pub static MaxFreeUnloadTokensPerTimePeriod: u32 = 1000;
+	}
 }
 
 // `pallet_parameters` validates only the origin of an update, never the stored value, and the
@@ -247,6 +268,17 @@ pub type LitePaidRegistrationsPerPeriod =
 
 /// Any account is a valid prize source, so the value is read unclamped.
 pub type PeopleAirdropsPrizeSource = dynamic_params::people_airdrops::PrizeSource;
+
+/// Coinage maximum coin age, kept at 2 or more: a recycler unloaded into coins yields coins of
+/// age 1, better to let them be transferred once before they have to be recycled.
+pub type CoinageMaximumAge = AtLeast<dynamic_params::coinage::MaximumAge, ConstU16<2>>;
+/// Free unload token allowances and cap. Zero is valid and disables free unload tokens.
+pub type CoinageUnloadTokenAllowancePerTimePeriodForPeople =
+	dynamic_params::coinage::UnloadTokenAllowancePerTimePeriodForPeople;
+pub type CoinageUnloadTokenAllowancePerTimePeriodForLitePeople =
+	dynamic_params::coinage::UnloadTokenAllowancePerTimePeriodForLitePeople;
+pub type CoinageMaxFreeUnloadTokensPerTimePeriod =
+	dynamic_params::coinage::MaxFreeUnloadTokensPerTimePeriod;
 
 /// The relay-chain Root origin and the Fellowship governance voice may update these parameters.
 pub struct DynamicParameterOrigin;
