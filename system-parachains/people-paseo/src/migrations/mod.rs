@@ -99,6 +99,10 @@ pub type Unreleased = (
 	// `next-people-paseo` carries it. Single use: remove once the upgrade carrying it is live.
 	indiv_pallet_nft_credits::migration::MigrateV0ToV1<Runtime>,
 	indiv_pallet_score::migration::MigrateV0ToV1<Runtime>,
+	// Single use! - remove once the upgrade carrying it is live. Adds `newly_recognized: false`
+	// to every `Recognized` participant and bumps `Score` to storage version 2. Must run after
+	// `MigrateV0ToV1` (version 1).
+	indiv_pallet_score::migration::MigrateV1ToV2<Runtime>,
 	// Single use! - remove once the upgrade carrying it is live.
 	indiv_pallet_airdrop::migration::MigrateV0ToV1<Runtime>,
 	// Single use! - remove once the upgrade carrying it is live.
