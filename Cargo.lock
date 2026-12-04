@@ -1311,7 +1311,7 @@ checksum = "9b34d609dfbaf33d6889b2b7106d3ca345eacad44200913df5ba02bfd31d2ba9"
 
 [[package]]
 name = "asset-hub-paseo-emulated-chain"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "asset-hub-paseo-runtime",
  "assets-common",
@@ -1332,7 +1332,7 @@ dependencies = [
 
 [[package]]
 name = "asset-hub-paseo-runtime"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "asset-test-utils",
  "assets-common",
@@ -1488,7 +1488,7 @@ dependencies = [
  "substrate-wasm-builder",
  "system-parachains-common 0.1.0",
  "system-parachains-common 1.0.0",
- "system-parachains-constants 2.5.5",
+ "system-parachains-constants 2.6.0",
  "system-parachains-test-utils",
  "tokio",
  "verifiable",
@@ -2113,7 +2113,7 @@ dependencies = [
 
 [[package]]
 name = "bp-asset-hub-paseo"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "bp-xcm-bridge-hub-router",
  "frame-support 49.1.0",
@@ -2121,7 +2121,7 @@ dependencies = [
  "scale-info",
  "sp-core",
  "staging-xcm",
- "system-parachains-constants 2.5.5",
+ "system-parachains-constants 2.6.0",
 ]
 
 [[package]]
@@ -2163,7 +2163,7 @@ dependencies = [
 
 [[package]]
 name = "bp-bridge-hub-paseo"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "bp-bridge-hub-cumulus",
  "bp-header-chain",
@@ -2178,7 +2178,7 @@ dependencies = [
  "sp-runtime 49.0.0",
  "sp-std",
  "staging-xcm",
- "system-parachains-constants 2.5.5",
+ "system-parachains-constants 2.6.0",
 ]
 
 [[package]]
@@ -2391,7 +2391,7 @@ dependencies = [
 
 [[package]]
 name = "bridge-hub-paseo-emulated-chain"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "bp-messages",
  "bridge-hub-common",
@@ -2406,7 +2406,7 @@ dependencies = [
 
 [[package]]
 name = "bridge-hub-paseo-runtime"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "assets-common",
  "bp-asset-hub-kusama",
@@ -2516,7 +2516,7 @@ dependencies = [
  "staging-xcm-builder",
  "staging-xcm-executor",
  "substrate-wasm-builder",
- "system-parachains-constants 2.5.5",
+ "system-parachains-constants 2.6.0",
  "tuplex",
  "xcm-runtime-apis",
 ]
@@ -2702,7 +2702,7 @@ dependencies = [
  "staging-xcm-builder",
  "staging-xcm-executor",
  "substrate-wasm-builder",
- "system-parachains-constants 2.5.5",
+ "system-parachains-constants 2.6.0",
  "system-parachains-test-utils",
  "tracing",
  "xcm-runtime-apis",
@@ -3010,7 +3010,7 @@ dependencies = [
 
 [[package]]
 name = "collectives-paseo-runtime"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "collectives-paseo-runtime-constants",
  "collectives-polkadot-runtime-constants",
@@ -3086,13 +3086,13 @@ dependencies = [
  "staging-xcm-builder",
  "staging-xcm-executor",
  "substrate-wasm-builder",
- "system-parachains-constants 2.5.5",
+ "system-parachains-constants 2.6.0",
  "xcm-runtime-apis",
 ]
 
 [[package]]
 name = "collectives-paseo-runtime-constants"
-version = "2.5.5"
+version = "2.6.0"
 
 [[package]]
 name = "collectives-polkadot-runtime-constants"
@@ -3288,7 +3288,7 @@ checksum = "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
 
 [[package]]
 name = "coretime-paseo-emulated-chain"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "coretime-paseo-runtime",
  "cumulus-primitives-core",
@@ -3300,7 +3300,7 @@ dependencies = [
 
 [[package]]
 name = "coretime-paseo-integration-tests"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "asset-test-utils",
  "coretime-paseo-runtime",
@@ -3327,7 +3327,7 @@ dependencies = [
 
 [[package]]
 name = "coretime-paseo-runtime"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "cumulus-pallet-aura-ext",
  "cumulus-pallet-parachain-system",
@@ -3392,7 +3392,7 @@ dependencies = [
  "staging-xcm-builder",
  "staging-xcm-executor",
  "substrate-wasm-builder",
- "system-parachains-constants 2.5.5",
+ "system-parachains-constants 2.6.0",
  "xcm-runtime-apis",
 ]
 
@@ -7031,7 +7031,7 @@ dependencies = [
 
 [[package]]
 name = "indiv-pallet-storage-initialization"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "cumulus-primitives-core",
  "frame-benchmarking",
@@ -7175,7 +7175,7 @@ dependencies = [
 
 [[package]]
 name = "integration-tests-helpers"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "cumulus-pallet-xcmp-queue",
  "emulated-integration-tests-common",
@@ -11340,7 +11340,7 @@ checksum = "7924d1d0ad836f665c9065e26d016c673ece3993f30d340068b16f282afc1156"
 
 [[package]]
 name = "paseo-emulated-chain"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "emulated-integration-tests-common",
  "pallet-staking",
@@ -11394,7 +11394,7 @@ dependencies = [
 
 [[package]]
 name = "paseo-runtime"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "approx",
  "binary-merkle-tree",
@@ -11506,7 +11506,7 @@ dependencies = [
 
 [[package]]
 name = "paseo-runtime-constants"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "frame-support 49.1.0",
  "hex-literal",
@@ -11527,7 +11527,7 @@ dependencies = [
 
 [[package]]
 name = "paseo-system-emulated-network"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "asset-hub-paseo-emulated-chain",
  "bridge-hub-paseo-emulated-chain",
@@ -11588,7 +11588,7 @@ dependencies = [
 
 [[package]]
 name = "penpal-emulated-chain"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "cumulus-primitives-core",
  "emulated-integration-tests-common",
@@ -11675,7 +11675,7 @@ dependencies = [
 
 [[package]]
 name = "people-paseo-emulated-chain"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "cumulus-primitives-core",
  "emulated-integration-tests-common",
@@ -11689,7 +11689,7 @@ dependencies = [
 
 [[package]]
 name = "people-paseo-integration-tests"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "asset-hub-paseo-runtime",
  "asset-test-utils",
@@ -11718,7 +11718,7 @@ dependencies = [
 
 [[package]]
 name = "people-paseo-runtime"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "assets-common",
  "cumulus-pallet-aura-ext",
@@ -11822,7 +11822,7 @@ dependencies = [
  "staging-xcm-executor",
  "substrate-wasm-builder",
  "system-parachains-common 0.1.0",
- "system-parachains-constants 2.5.5",
+ "system-parachains-constants 2.6.0",
  "system-parachains-test-utils",
  "tokio",
  "verifiable",
@@ -13277,7 +13277,7 @@ dependencies = [
 
 [[package]]
 name = "relay-common"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "pallet-staking-reward-fn",
  "polkadot-primitives",
@@ -17664,7 +17664,7 @@ dependencies = [
 
 [[package]]
 name = "system-parachains-constants"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "array-bytes 9.3.0",
  "frame-support 49.1.0",
@@ -17681,7 +17681,7 @@ dependencies = [
 
 [[package]]
 name = "system-parachains-test-utils"
-version = "2.5.5"
+version = "2.6.0"
 dependencies = [
  "cumulus-pallet-parachain-system",
  "frame-support 49.1.0",
