@@ -88,6 +88,9 @@ pub type Unreleased = (
 	indiv_pallet_scarcity::migration::MigrateV0ToV1<Runtime>,
 	indiv_pallet_scarcity::migration::MigrateV1ToV2<Runtime>,
 	indiv_pallet_nft_claims::migration::MigrateV0ToV1<Runtime>,
+	// stable2611 (polkadot-sdk#12876): `LastProcessedHrmpMessage` gains the HRMP sender.
+	// `VersionedMigration` (storage version 3 -> 4).
+	cumulus_pallet_parachain_system::migration::MigrateV3ToV4<Runtime>,
 );
 
 /// Migrations/checks that do not need to be versioned and can run on every update.

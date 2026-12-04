@@ -26,7 +26,7 @@ use asset_hub_paseo_runtime::{
 	},
 	AllPalletsWithoutSystem, AssetConversion, AssetDeposit, Assets, Balances, Block, Dap,
 	Executive, ExistentialDeposit, ForeignAssets, ForeignAssetsInstance, GenericUncheckedExtrinsic,
-	MetadataDepositBase, MetadataDepositPerByte, ParachainSystem, PolkadotXcm, Runtime,
+	MetadataDepositBase, MetadataDepositPerByte, ParachainSystem, PolkadotXcm, PoolAssets, Runtime,
 	RuntimeCall, RuntimeEvent, RuntimeOrigin, SessionKeys, System, ToKusamaXcmRouterInstance,
 	TrustBackedAssetsInstance, TxExtensionOtherVersions, TxExtensionV1, UncheckedExtrinsic,
 	XcmpQueue, INDIVIDUALITY_EXTENSION_VERSION, SLOT_DURATION,
@@ -506,6 +506,87 @@ include_create_and_manage_foreign_assets_for_local_consensus_parachain_assets_wo
 		assert_eq!(ForeignAssets::asset_ids().collect::<Vec<_>>().len(), 1);
 	})
 );
+
+fn erc20_transfer_log_emitters() -> Vec<sp_core::H160> {
+	let transfer = sp_core::H256(sp_io::hashing::keccak_256(b"Transfer(address,address,uint256)"));
+	System::events()
+		.into_iter()
+		.filter_map(|record| match record.event {
+			RuntimeEvent::Revive(pallet_revive::Event::ContractEmitted {
+				contract,
+				topics,
+				..
+			}) if topics.first() == Some(&transfer) => Some(contract),
+			_ => None,
+		})
+		.collect()
+}
+
+/// The address of the `ERC20` precompile with the given `prefix` for the asset with `index`.
+fn erc20_precompile_address(index: u32, prefix: u16) -> sp_core::H160 {
+	let mut address = [0u8; 20];
+	address[..4].copy_from_slice(&index.to_be_bytes());
+	address[16..18].copy_from_slice(&prefix.to_be_bytes());
+	sp_core::H160(address)
+}
+
+/// The trust-backed and pool `pallet-assets` instances mirror their balance changes as ERC-20
+/// `Transfer` logs, emitted from the address of the instance's `ERC20` precompile.
+///
+/// The `ERC20` precompile itself emits no `Transfer` log for a nonzero transfer. It relies on
+/// `Erc20TransferLogsCallback` being the `CallbackHandle` of the instance, with the address prefix
+/// of the instance's precompile.
+///
+/// A missing callback leaves the list of emitters empty, and a callback with another prefix fails
+/// the address check. The expected prefixes are literals because changing a prefix moves the
+/// address of every live token. The test does not call the precompiles, so it does not catch a
+/// precompile registered with the wrong prefix or instance.
+#[test]
+fn asset_balance_changes_are_mirrored_as_erc20_transfer_logs() {
+	ExtBuilder::<Runtime>::default()
+		.with_collators(collator_session_keys().collators())
+		.with_session_keys(collator_session_keys().session_keys())
+		.build()
+		.execute_with(|| {
+			let owner = AccountId::from(ALICE);
+			let recipient = AccountId::from(SOME_ASSET_ADMIN);
+			let root = RuntimeHelper::root_origin;
+			let signed = || RuntimeHelper::origin_of(owner.clone());
+
+			// Trust-backed assets: A mint and a transfer are each mirrored once.
+			let trust_backed_id: AssetIdForTrustBackedAssets = 11;
+			assert_ok!(Assets::force_create(
+				root(),
+				trust_backed_id.into(),
+				owner.clone().into(),
+				true,
+				1
+			));
+			System::reset_events();
+			assert_ok!(Assets::mint(signed(), trust_backed_id.into(), owner.clone().into(), 1_000));
+			assert_ok!(Assets::transfer(
+				signed(),
+				trust_backed_id.into(),
+				recipient.clone().into(),
+				100
+			));
+			assert_eq!(
+				erc20_transfer_log_emitters(),
+				vec![erc20_precompile_address(trust_backed_id, 0x0120); 2]
+			);
+
+			// Pool assets.
+			let pool_id = 12;
+			assert_ok!(PoolAssets::force_create(root(), pool_id, owner.clone().into(), true, 1));
+			System::reset_events();
+			assert_ok!(PoolAssets::mint(signed(), pool_id, owner.clone().into(), 1_000));
+			assert_ok!(PoolAssets::transfer(signed(), pool_id, recipient.clone().into(), 100));
+			assert_eq!(
+				erc20_transfer_log_emitters(),
+				vec![erc20_precompile_address(pool_id, 0x0320); 2]
+			);
+		});
+}
 
 fn bridging_to_asset_hub_kusama() -> TestBridgingConfig {
 	PolkadotXcm::force_xcm_version(

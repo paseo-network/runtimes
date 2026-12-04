@@ -105,6 +105,9 @@ pub type Unreleased = (
 	indiv_pallet_game::migration::MigrateV0ToV1<Runtime>,
 	// Single use! - remove once the upgrade carrying it is live.
 	indiv_pallet_game::migration::MigrateV1ToV2<Runtime, people::PlayerStatementLimitBeforeV2>,
+	// Single use! - remove once the upgrade carrying it is live.
+	// stable2611 (polkadot-sdk#12876): `LastProcessedHrmpMessage` gains the HRMP sender.
+	cumulus_pallet_parachain_system::migration::MigrateV3ToV4<Runtime>,
 );
 
 /// Migrations/checks that do not need to be versioned and can run on every update.
