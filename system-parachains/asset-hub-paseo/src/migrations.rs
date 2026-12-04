@@ -34,7 +34,21 @@ pub type Unreleased = (
 	// stable2611 (polkadot-sdk#12876): `LastProcessedHrmpMessage` gains the HRMP sender.
 	// `VersionedMigration` (storage version 3 -> 4).
 	cumulus_pallet_parachain_system::migration::MigrateV3ToV4<Runtime>,
+	// polkadot-sdk#13333: `ChildBountyCount` left the pallet; its raw value is still on chain.
+	RemoveChildBountyCount,
 );
+
+frame_support::parameter_types! {
+	pub const ChildBountiesPalletName: &'static str = "ChildBounties";
+	pub const ChildBountyCountStorageName: &'static str = "ChildBountyCount";
+}
+
+/// Removes the raw `ChildBounties::ChildBountyCount` value, which the pallet no longer declares.
+pub type RemoveChildBountyCount = frame_support::migrations::RemoveStorage<
+	ChildBountiesPalletName,
+	ChildBountyCountStorageName,
+	<Runtime as frame_system::Config>::DbWeight,
+>;
 
 /// Migrations/checks that do not need to be versioned and can run on every update.
 pub type Permanent = pallet_xcm::migration::MigrateToLatestXcmVersion<crate::Runtime>;

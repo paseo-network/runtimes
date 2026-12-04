@@ -167,7 +167,7 @@ pub mod pallet {
 			Self::ReserveData,
 		>;
 
-		/// The account that receives invites in proof-of-ink and game pallets.
+		/// The account that receives invites in the proof-of-ink pallet.
 		type InvitesRecipient: Get<Self::AccountId>;
 
 		/// The account that will receive the XCM transfer of assets.
@@ -909,17 +909,6 @@ where
 						return TransactionOutcome::Rollback(Err(
 							"Failed to grant proof-of-ink invites",
 						));
-					}
-
-					let game_result = indiv_pallet_game::Pallet::<T>::grant_invites(
-						RawOrigin::Root.into(),
-						invites_recipient.clone(),
-						INVITES_COUNT,
-					);
-
-					if let Err(e) = game_result {
-						log::error!("Failed to grant game invites: {e:?}");
-						return TransactionOutcome::Rollback(Err("Failed to grant game invites"));
 					}
 
 					TransactionOutcome::Commit(Ok(()))
