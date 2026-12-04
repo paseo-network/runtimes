@@ -147,6 +147,12 @@ pub type MbmMigrations = (
 	// limit as the granted allowance of every `Resources::Consumers` entry and bumps `Resources`
 	// to storage version 2. Must run after `RecordGrantedAllowances` (version 1).
 	indiv_pallet_resources::migration::v2::RecordConsumerAllowances<Runtime>,
+	// Single use! - remove once the upgrade carrying it is live, with `people::V2PlayDeposit`,
+	// `people::PlayDepositReason` and the items in the code debt of `indiv_pallet_game`.
+	// Check first that no account holds `people::PlayDepositReason`. Releases the play deposits,
+	// removes the invites and bumps `Game` to storage version 3. Needs `Game` at version 2, which
+	// the single-block `MigrateV1ToV2` in `Unreleased` sets before any multi-block step runs.
+	indiv_pallet_game::migration::v3::MigrateV2ToV3<Runtime, people::V2PlayDeposit, Balance>,
 );
 
 fn reserve_data_for(asset_id: &Location) -> Option<ForeignAssetReserveData> {

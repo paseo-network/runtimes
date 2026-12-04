@@ -156,7 +156,6 @@ pub type TxExtensionV1 = cumulus_pallet_weight_reclaim::StorageWeightReclaim<
 			indiv_pallet_people::extension::AsPerson<Runtime>,
 			indiv_pallet_proof_of_ink::extension::AsProofOfInkParticipant<Runtime>,
 			indiv_pallet_score::ScoreAsParticipant<Runtime>,
-			indiv_pallet_game::GameAsInvited<Runtime>,
 			indiv_pallet_people_lite::extension::PeopleLiteAuth<Runtime>,
 			indiv_pallet_members::extension::AsMember<Runtime>,
 			indiv_pallet_coinage::extension::AsCoinage<Runtime>,
@@ -259,7 +258,11 @@ pub const VERSION: RuntimeVersion = RuntimeVersion {
 	// BUMPED 4 -> 5 (individuality-community#175): `GameSchedule` gained `tenure_claim_window`,
 	// which changes the encoding of `Game::schedule_games`, and the game pallet gained
 	// `set_tenure_thresholds` and `claim_tenure_credits` (call indices 28 and 29).
-	transaction_version: 5,
+	//
+	// BUMPED 5 -> 6 (individuality-community#284): the `GameAsInvited` extension left the V1
+	// pipeline, which changes the extension tuple every signer builds, and the game invite and
+	// deposit calls were removed.
+	transaction_version: 6,
 	system_version: 1,
 };
 
@@ -1534,12 +1537,7 @@ impl_runtime_apis! {
 		}
 	}
 
-	#[api_version(2)]
-	impl indiv_pallet_game::runtime_api::PalletGameApi<Block, Balance, AccountId> for Runtime {
-		fn play_deposit() -> Balance {
-			indiv_pallet_game::PlayDepositAmount::<Runtime>::get()
-		}
-
+	impl indiv_pallet_game::runtime_api::PalletGameApi<Block, AccountId> for Runtime {
 		fn tenure_credits(
 			player: indiv_support::identity::AccountOrPerson<AccountId>,
 		) -> Result<u32, sp_runtime::DispatchError> {

@@ -814,9 +814,9 @@ impl indiv_pallet_score::Config for Runtime {
 }
 
 parameter_types! {
+	/// The hold reason of [`V2PlayDeposit`].
 	pub const PlayDepositReason: RuntimeHoldReason =
 		RuntimeHoldReason::Game(indiv_pallet_game::HoldReason::PlayDeposit);
-	pub const PlayDepositDefault: Balance = 2 * UNITS;
 	pub GameAirdropSource: AccountId = PalletId(*b"pop/gads").into_account_truncating();
 	/// The player allowance before `PlayerStatementLimit` became a dynamic parameter.
 	pub PlayerStatementLimitBeforeV2: StatementAllowance = StatementAllowance {
@@ -825,6 +825,16 @@ parameter_types! {
 	};
 }
 
+/// The play deposit of storage version 2 of the game, which the game's migration to version 3
+/// releases.
+pub type V2PlayDeposit = HoldConsideration<
+	AccountId,
+	Balances,
+	PlayDepositReason,
+	sp_runtime::traits::Identity,
+	Balance,
+>;
+
 impl indiv_pallet_game::Config for Runtime {
 	const TESTNET: bool = true;
 	type WeightInfo = weights::indiv_pallet_game::WeightInfo<Runtime>;
@@ -832,19 +842,8 @@ impl indiv_pallet_game::Config for Runtime {
 	type UnixTime = Timestamp;
 	type MaxRounds = ConstU32<3>;
 	type ManagerOrigin = EnsureRoot<Self::AccountId>;
-	type InviteIssuer = EnsureRoot<Self::AccountId>;
 	type EnsureLiteAlias = indiv_pallet_people_lite::EnsureLiteAliasInContext<Runtime>;
 	type NonPlayingKickoutTime = ConstU32<{ 90 * DAYS }>;
-	type NativeFungible = Balances;
-	type PlayDeposit = HoldConsideration<
-		AccountId,
-		Balances,
-		PlayDepositReason,
-		sp_runtime::traits::Identity,
-		Balance,
-	>;
-	type DefaultPlayDeposit = PlayDepositDefault;
-	type TicketSignature = MultiSignature;
 	// Weekly game cadence on devnet: 26 lets a single `schedule_games` sudo call queue
 	// ~6 months ahead, so the top-up keeper runs at most twice a year.
 	type MaxGameSchedules = ConstU32<26>;
@@ -1400,25 +1399,18 @@ impl GamePalletBenchmarkHelper {
 impl
 	indiv_pallet_game::BenchmarkHelper<
 		Signature,
-		MultiSignature,
-		AccountId,
 		AccountId,
 		<Runtime as pallet_assets::Config>::AssetId,
 	> for GamePalletBenchmarkHelper
 {
+	type V2PlayDepositFootprint = Balance;
+	type V2PlayDeposit = V2PlayDeposit;
+
 	fn create_account(seed: u64) -> AccountId {
 		Self::create_account_id(seed)
 	}
 
 	fn sign_account(seed: u64, msg: &[u8]) -> Signature {
-		Self::sign(seed, msg)
-	}
-
-	fn create_ticket(seed: u64) -> AccountId {
-		Self::create_account_id(seed)
-	}
-
-	fn sign_ticket(seed: u64, msg: &[u8]) -> MultiSignature {
 		Self::sign(seed, msg)
 	}
 
@@ -1429,12 +1421,6 @@ impl
 	fn set_time(now: core::time::Duration) {
 		// We don't call `set_timestamp` directly because it triggers checks such as aura slot
 		pallet_timestamp::Now::<Runtime>::put(now.as_millis() as u64);
-	}
-
-	fn fund_account(acc: AccountId) {
-		use frame_support::traits::Currency;
-		let balance = 1_000_000_000_000_000u128;
-		let _ = Balances::make_free_balance_be(&acc, balance);
 	}
 
 	fn airdrop_asset_id() -> <Runtime as pallet_assets::Config>::AssetId {
@@ -2306,7 +2292,6 @@ fn stmt_store_replacement_fee() -> Balance {
 			indiv_pallet_people::extension::AsPerson::<Runtime>::new(None),
 			indiv_pallet_proof_of_ink::extension::AsProofOfInkParticipant::<Runtime>::new(None),
 			indiv_pallet_score::ScoreAsParticipant::<Runtime>::new(None),
-			indiv_pallet_game::GameAsInvited::<Runtime>::new(None),
 			indiv_pallet_people_lite::extension::PeopleLiteAuth::<Runtime>::new(None),
 			indiv_pallet_members::extension::AsMember::<Runtime>::new(None),
 			indiv_pallet_coinage::extension::AsCoinage::<Runtime>::new(None),
