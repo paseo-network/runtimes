@@ -197,6 +197,61 @@ fn governance_authorize_upgrade_works() {
 }
 
 #[test]
+fn coinage_parameters_reach_the_pallet() {
+	use crate::{
+		parameters::{dynamic_params::coinage, RuntimeParameters},
+		Coinage, Parameters, RuntimeGenesisConfig, UNITS,
+	};
+	use sp_runtime::BuildStorage;
+
+	let set = |parameter| {
+		assert_ok!(Parameters::set_parameter(
+			RuntimeOrigin::root(),
+			RuntimeParameters::Coinage(parameter)
+		));
+	};
+
+	let mut ext = sp_io::TestExternalities::new(
+		RuntimeGenesisConfig::default().build_storage().expect("runtime genesis builds"),
+	);
+	ext.execute_with(|| {
+		// GIVEN the defaults.
+		assert_eq!(Coinage::get_maximum_age(), 16);
+		assert_eq!(Coinage::get_unload_token_allowance_per_time_period_for_people(), 20 * UNITS);
+		assert_eq!(
+			Coinage::get_unload_token_allowance_per_time_period_for_lite_people(),
+			10 * UNITS
+		);
+		assert_eq!(Coinage::get_max_free_unload_tokens_per_time_period(), 1000);
+
+		// WHEN Root sets each parameter.
+		set(coinage::Parameters::MaximumAge(coinage::MaximumAge, Some(32)));
+		set(coinage::Parameters::UnloadTokenAllowancePerTimePeriodForPeople(
+			coinage::UnloadTokenAllowancePerTimePeriodForPeople,
+			Some(40 * UNITS),
+		));
+		set(coinage::Parameters::UnloadTokenAllowancePerTimePeriodForLitePeople(
+			coinage::UnloadTokenAllowancePerTimePeriodForLitePeople,
+			Some(0),
+		));
+		set(coinage::Parameters::MaxFreeUnloadTokensPerTimePeriod(
+			coinage::MaxFreeUnloadTokensPerTimePeriod,
+			Some(5),
+		));
+
+		// THEN coinage reads the new values.
+		assert_eq!(Coinage::get_maximum_age(), 32);
+		assert_eq!(Coinage::get_unload_token_allowance_per_time_period_for_people(), 40 * UNITS);
+		assert_eq!(Coinage::get_unload_token_allowance_per_time_period_for_lite_people(), 0);
+		assert_eq!(Coinage::get_max_free_unload_tokens_per_time_period(), 5);
+
+		// The maximum age is kept at 2 or more.
+		set(coinage::Parameters::MaximumAge(coinage::MaximumAge, Some(0)));
+		assert_eq!(Coinage::get_maximum_age(), 2);
+	});
+}
+
+#[test]
 fn session_key_deposit_works() {
 	system_parachains_test_utils::session_key_deposit_works::<Runtime>(|owner| {
 		let generated = SessionKeys::generate(&owner.encode(), None);

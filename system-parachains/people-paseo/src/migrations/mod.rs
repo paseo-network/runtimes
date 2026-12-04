@@ -25,47 +25,6 @@ use assets_common::{
 };
 use xcm::v5::{Junction::Parachain, Location};
 
-/// Resets a pallet's on-chain storage version to 0.
-///
-/// The Paseo-local v2.5.x migrations of the individuality pallets were `VersionedMigration`s and
-/// left the on-chain storage version of their pallets at 1 once they ran. Those pallets now come
-/// straight from upstream `individuality-community`, which ships them **without** a
-/// `#[pallet::storage_version]`, and a pallet without one fails its try-runtime `post_upgrade`
-/// while its on-chain version is non-zero ("On chain storage version set, while the pallet
-/// doesn't have the `#[pallet::storage_version(VERSION)]` attribute"). Upstream's
-/// genesis-launched chains carry version 0 for them; this puts Paseo in the same state.
-///
-/// Idempotent: a single read once the version is 0, so it is safe to leave in the tuple.
-pub struct ResetStorageVersion<P>(core::marker::PhantomData<P>);
-impl<P: frame_support::traits::PalletInfoAccess> frame_support::traits::OnRuntimeUpgrade
-	for ResetStorageVersion<P>
-{
-	fn on_runtime_upgrade() -> frame_support::weights::Weight {
-		use frame_support::traits::StorageVersion;
-		let db = <Runtime as frame_system::Config>::DbWeight::get();
-		if StorageVersion::get::<P>() == StorageVersion::new(0) {
-			return db.reads(1);
-		}
-		log::info!(
-			target: "runtime::migrations",
-			"resetting the on-chain storage version of {} to 0 (upstream declares none)",
-			P::name(),
-		);
-		StorageVersion::new(0).put::<P>();
-		db.reads_writes(1, 1)
-	}
-
-	#[cfg(feature = "try-runtime")]
-	fn post_upgrade(_state: alloc::vec::Vec<u8>) -> Result<(), sp_runtime::TryRuntimeError> {
-		use frame_support::traits::StorageVersion;
-		frame_support::ensure!(
-			StorageVersion::get::<P>() == StorageVersion::new(0),
-			"ResetStorageVersion: the on-chain storage version is still non-zero"
-		);
-		Ok(())
-	}
-}
-
 /// Unreleased migrations. Add new ones here:
 pub type Unreleased = (
 	//
@@ -90,19 +49,22 @@ pub type Unreleased = (
 	// changes denomination. (The earlier note here referenced `CoinageFeeConversion`, the
 	// fail-closed adapter that has since been replaced by the on-chain AMM.)
 	coinage::SeedCoinageInstanceZero,
-	// The v2.5.2 Paseo-local `MembersNotifier`, `Score` and `OriginRestriction` migrations have
-	// run on chain and are retired; see `ResetStorageVersion` for the version they left behind.
-	ResetStorageVersion<MembersNotifier>,
-	ResetStorageVersion<Score>,
-	ResetStorageVersion<OriginRestriction>,
 	// Storage-version bootstrap for the pallet added in this release, as upstream
 	// `next-people-paseo` carries it. Single use: remove once the upgrade carrying it is live.
 	indiv_pallet_nft_credits::migration::MigrateV0ToV1<Runtime>,
-	indiv_pallet_score::migration::MigrateV0ToV1<Runtime>,
+	// Single use! - remove once the upgrade carrying it is live. Adds `newly_recognized: false`
+	// to every `Recognized` participant and bumps `Score` to storage version 2. Must run after
+	// `MigrateV0ToV1` (version 1).
+	indiv_pallet_score::migration::MigrateV1ToV2<Runtime>,
 	// Single use! - remove once the upgrade carrying it is live.
 	indiv_pallet_airdrop::migration::MigrateV0ToV1<Runtime>,
 	// Single use! - remove once the upgrade carrying it is live.
 	indiv_pallet_game::migration::MigrateV0ToV1<Runtime>,
+	// Single use! - remove once the upgrade carrying it is live.
+	indiv_pallet_game::migration::MigrateV1ToV2<Runtime, people::PlayerStatementLimitBeforeV2>,
+	// Single use! - remove once the upgrade carrying it is live.
+	// stable2611 (polkadot-sdk#12876): `LastProcessedHrmpMessage` gains the HRMP sender.
+	cumulus_pallet_parachain_system::migration::MigrateV3ToV4<Runtime>,
 );
 
 /// Migrations/checks that do not need to be versioned and can run on every update.
@@ -138,6 +100,20 @@ pub type MbmMigrations = (
 	// every `Resources` statement store entry and notification registration, and bumps
 	// `Resources` to storage version 1.
 	indiv_pallet_resources::migration::v1::RecordGrantedAllowances<Runtime>,
+	// Single use! - remove once the upgrade carrying it is live. Turns every `Honour::Points`
+	// record into `PointInfo::Active` and bumps `Honour` to storage version 1.
+	indiv_pallet_honour::migration::v1::MigratePointsToActive<Runtime>,
+	// Single use! - remove once the upgrade carrying it is live. Removes the `Resources` username
+	// storage, rewrites every `Resources::Consumers` entry without its usernames and with the
+	// current statement limit as its granted allowance, and bumps `Resources` to storage version
+	// 2. Must run after `RecordGrantedAllowances` (version 1).
+	indiv_pallet_resources::migration::v2::RecordConsumerAllowances<Runtime>,
+	// Single use! - remove once the upgrade carrying it is live, with `people::V2PlayDeposit`,
+	// `people::PlayDepositReason` and the items in the code debt of `indiv_pallet_game`.
+	// Check first that no account holds `people::PlayDepositReason`. Releases the play deposits,
+	// removes the invites and bumps `Game` to storage version 3. Needs `Game` at version 2, which
+	// the single-block `MigrateV1ToV2` in `Unreleased` sets before any multi-block step runs.
+	indiv_pallet_game::migration::v3::MigrateV2ToV3<Runtime, people::V2PlayDeposit, Balance>,
 );
 
 fn reserve_data_for(asset_id: &Location) -> Option<ForeignAssetReserveData> {

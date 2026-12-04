@@ -281,7 +281,6 @@ mod benches {
 			indiv_pallet_proof_of_ink::AvailableInvites::<T>::get(&recipient),
 			INVITES_COUNT,
 		);
-		assert_eq!(indiv_pallet_game::AvailableInvites::<T>::get(&recipient), INVITES_COUNT,);
 		frame_system::Pallet::<T>::assert_has_event(Event::<T>::MigrationInvitesGranted.into());
 
 		Ok(())

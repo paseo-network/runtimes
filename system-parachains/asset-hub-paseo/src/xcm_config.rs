@@ -40,6 +40,7 @@ use frame_support::{
 		fungible::HoldConsideration,
 		tokens::imbalance::{ResolveAssetTo, ResolveTo},
 		ConstU32, Contains, ContainsPair, Equals, Everything, LinearStoragePrice, PalletInfoAccess,
+		ProcessMessageError,
 	},
 };
 use frame_system::EnsureRoot;
@@ -52,11 +53,11 @@ use paseo_runtime_constants::{system_parachain, PROTECTED_ASSET_ID};
 use polkadot_parachain_primitives::primitives::{IsSystem, Sibling};
 use snowbridge_outbound_queue_primitives::v2::exporter::PausableExporter;
 use sp_runtime::traits::{AccountIdConversion, TryConvertInto};
-use xcm::latest::prelude::*;
+use xcm::latest::{prelude::*, AssetTransferFilter};
 use xcm_builder::{
 	AccountId32Aliases, AliasChildLocation, AliasOriginRootUsingFilter,
 	AllowExplicitUnpaidExecutionFrom, AllowKnownQueryResponses, AllowSubscriptionsFrom,
-	AllowTopLevelPaidExecutionFrom, DenyReserveTransferToRelayChain, DenyThenTry,
+	AllowTopLevelPaidExecutionFrom, DenyRecursively, DenyReserveTransferToRelayChain, DenyThenTry,
 	DescribeAllTerminal, DescribeFamily, EnsureXcmOrigin, ExternalConsensusLocationsConverterFor,
 	FrameTransactionalProcessor, FungibleAdapter, FungiblesAdapter, HashedDescription, IsConcrete,
 	IsSiblingSystemParachain, LocalMint, MatchedConvertedConcreteId, MintLocation, NoChecking,
@@ -67,7 +68,10 @@ use xcm_builder::{
 	TrailingSetTopicAsId, UnpaidRemoteExporter, UsingComponents, WeightInfoBounds,
 	WithComputedOrigin, WithLatestLocationConverter, WithUniqueTopic, XcmFeeManagerFromComponents,
 };
-use xcm_executor::{traits::ConvertLocation, XcmExecutor};
+use xcm_executor::{
+	traits::{ConvertLocation, DenyExecution, Properties},
+	XcmExecutor,
+};
 
 use system_parachains_constants::paseo::account::ACCUMULATE_FORWARD_PALLET_ID;
 pub use system_parachains_constants::paseo::locations::{AssetHubLocation, RelayChainLocation};
@@ -362,11 +366,42 @@ impl Contains<Location> for SystemChainAccumulationAccounts {
 	}
 }
 
+/// Denies an `InitiateTransfer` to the relay chain that reserve-transfers any asset or fee.
+///
+/// `DenyReserveTransferToRelayChain` does not check `InitiateTransfer`. An `InitiateTransfer` to
+/// the relay chain that only teleports passes.
+pub struct DenyInitiateReserveTransferToRelayChain;
+impl DenyExecution for DenyInitiateReserveTransferToRelayChain {
+	fn deny_execution<RuntimeCall>(
+		_origin: &Location,
+		instructions: &mut [Instruction<RuntimeCall>],
+		_max_weight: Weight,
+		_properties: &mut Properties,
+	) -> Result<(), ProcessMessageError> {
+		let is_relay_reserve_transfer = |instruction: &Instruction<RuntimeCall>| match instruction {
+			InitiateTransfer {
+				destination: Location { parents: 1, interior: Junctions::Here },
+				remote_fees,
+				assets,
+				..
+			} => remote_fees
+				.iter()
+				.chain(assets)
+				.any(|filter| !matches!(filter, AssetTransferFilter::Teleport(_))),
+			_ => false,
+		};
+		if instructions.iter().any(is_relay_reserve_transfer) {
+			return Err(ProcessMessageError::Unsupported);
+		}
+		Ok(())
+	}
+}
+
 // TODO(ahm-v2): decide whether to refuse inbound XCM from everyone but the relay chain while
 // the migration runs, so its messages do not queue behind others'.
 pub type Barrier = TrailingSetTopicAsId<
 	DenyThenTry<
-		DenyReserveTransferToRelayChain,
+		DenyRecursively<(DenyReserveTransferToRelayChain, DenyInitiateReserveTransferToRelayChain)>,
 		(
 			TakeWeightCredit,
 			// Expected responses are OK.

@@ -156,7 +156,6 @@ pub type TxExtensionV1 = cumulus_pallet_weight_reclaim::StorageWeightReclaim<
 			indiv_pallet_people::extension::AsPerson<Runtime>,
 			indiv_pallet_proof_of_ink::extension::AsProofOfInkParticipant<Runtime>,
 			indiv_pallet_score::ScoreAsParticipant<Runtime>,
-			indiv_pallet_game::GameAsInvited<Runtime>,
 			indiv_pallet_people_lite::extension::PeopleLiteAuth<Runtime>,
 			indiv_pallet_members::extension::AsMember<Runtime>,
 			indiv_pallet_coinage::extension::AsCoinage<Runtime>,
@@ -236,7 +235,7 @@ pub const VERSION: RuntimeVersion = RuntimeVersion {
 	// The `codeSubstitutes` entry must nevertheless stay in the distributed spec forever: blocks
 	// 6546979..<this upgrade> can only be replayed with it, so any archive or resyncing node
 	// still needs it to cross that range.
-	spec_version: 2_006_000,
+	spec_version: 2_007_000,
 	impl_version: 0,
 	apis: RUNTIME_API_VERSIONS,
 	// BUMPED 1 -> 2 for the individuality v0.3.1 port. MANDATORY, not hygiene: coinage call
@@ -259,13 +258,21 @@ pub const VERSION: RuntimeVersion = RuntimeVersion {
 	// BUMPED 4 -> 5 (individuality-community#175): `GameSchedule` gained `tenure_claim_window`,
 	// which changes the encoding of `Game::schedule_games`, and the game pallet gained
 	// `set_tenure_thresholds` and `claim_tenure_credits` (call indices 28 and 29).
-	transaction_version: 5,
+	//
+	// BUMPED 5 -> 6 (individuality-community#284): the `GameAsInvited` extension left the V1
+	// pipeline, which changes the extension tuple every signer builds, and the game invite and
+	// deposit calls were removed.
+	//
+	// BUMPED 6 -> 7 (individuality-community#129): usernames were removed, which changes the
+	// encoding of `Resources::register_lite_person`, `Resources::register_person` and
+	// `PeopleLite::register_with_fee`, and removes `Resources::remove_expired_username_reservation`
+	// and `Resources::set_username_reservation_duration`.
+	transaction_version: 7,
 	system_version: 1,
 };
 
-/// TODO: Uncomment me after 2.3.1 is on chain
-/// pub const SLOT_DURATION: u64 = 24_000;
-pub use system_parachains_constants::SLOT_DURATION;
+/// The Aura slot duration in milliseconds. One collator authors every block in a 24s slot.
+pub const SLOT_DURATION: u64 = 24_000;
 
 parameter_types! {
 	pub const Version: RuntimeVersion = VERSION;
@@ -369,8 +376,6 @@ impl pallet_balances::Config for Runtime {
 	type ReserveIdentifier = [u8; 8];
 	type RuntimeFreezeReason = RuntimeFreezeReason;
 	type RuntimeHoldReason = RuntimeHoldReason;
-	type FreezeIdentifier = ();
-	type MaxFreezes = frame_support::traits::VariantCountOf<RuntimeFreezeReason>;
 	type DoneSlashHandler = ();
 }
 
@@ -1469,6 +1474,7 @@ impl_runtime_apis! {
 		}
 	}
 
+	#[api_version(2)]
 	impl indiv_pallet_nft_credits::runtime_api::NftCreditsApi<Block, AccountId, BlockNumber> for Runtime {
 		fn nft_claim_credit_roots(
 			claimant: indiv_support::identity::AccountOrPerson<AccountId>,
@@ -1489,6 +1495,12 @@ impl_runtime_apis! {
 			leaf_index: u32,
 		) -> Result<indiv_pallet_nft_credits::NftClaimCreditProof, indiv_pallet_nft_credits::NftClaimCreditProofError> {
 			NftCredits::nft_claim_credit_proof_from_awards(tree_block, awards, leaf_index)
+		}
+
+		fn nft_claim_credit_blocks(
+			claimant: indiv_support::identity::AccountOrPerson<AccountId>,
+		) -> Vec<(BlockNumber, indiv_pallet_nft_credits::NftClaimCreditBlockState)> {
+			NftCredits::nft_claim_credit_blocks(&claimant)
 		}
 	}
 
@@ -1528,12 +1540,7 @@ impl_runtime_apis! {
 		}
 	}
 
-	#[api_version(2)]
-	impl indiv_pallet_game::runtime_api::PalletGameApi<Block, Balance, AccountId> for Runtime {
-		fn play_deposit() -> Balance {
-			indiv_pallet_game::PlayDepositAmount::<Runtime>::get()
-		}
-
+	impl indiv_pallet_game::runtime_api::PalletGameApi<Block, AccountId> for Runtime {
 		fn tenure_credits(
 			player: indiv_support::identity::AccountOrPerson<AccountId>,
 		) -> Result<u32, sp_runtime::DispatchError> {

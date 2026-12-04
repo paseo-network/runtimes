@@ -15,13 +15,16 @@
 
 use super::*;
 use crate::parameters::{
-	AccountsApiAllowance, LiteNotificationSlotsPerPeriod, LitePaidRegistrationPeriod,
-	LitePaidRegistrationThreshold, LitePaidRegistrationsPerPeriod, LitePersonRegistrationFee,
-	LitePersonStatementLimit, LiteStmtStoreSlotsPerPeriod, LongTermStorageAllowanceForLitePeople,
-	LongTermStorageAllowanceForPeople, LongTermStorageClaimsPerPeriod, LongTermStorageCleanupLimit,
-	LongTermStorageGraceWindow, LongTermStoragePeriodDuration, MaxLitePeople,
-	NotificationAllowance, NotificationPeriodDuration, NotificationSlotsPerPeriod,
-	PeopleAirdropsPrizeSource, PersonStatementLimit, StmtStoreCleanupLimit, StmtStoreGraceWindow,
+	AccountsApiAllowance, CoinageMaxFreeUnloadTokensPerTimePeriod, CoinageMaximumAge,
+	CoinageUnloadTokenAllowancePerTimePeriodForLitePeople,
+	CoinageUnloadTokenAllowancePerTimePeriodForPeople, LiteNotificationSlotsPerPeriod,
+	LitePaidRegistrationPeriod, LitePaidRegistrationThreshold, LitePaidRegistrationsPerPeriod,
+	LitePersonRegistrationFee, LitePersonStatementLimit, LiteStmtStoreSlotsPerPeriod,
+	LongTermStorageAllowanceForLitePeople, LongTermStorageAllowanceForPeople,
+	LongTermStorageClaimsPerPeriod, LongTermStorageCleanupLimit, LongTermStorageGraceWindow,
+	LongTermStoragePeriodDuration, MaxLitePeople, NotificationAllowance,
+	NotificationPeriodDuration, NotificationSlotsPerPeriod, PeopleAirdropsPrizeSource,
+	PersonStatementLimit, PlayerStatementLimit, StmtStoreCleanupLimit, StmtStoreGraceWindow,
 	StmtStoreSlotsPerPeriod,
 };
 use codec::{Decode, Encode, MaxEncodedLen};
@@ -276,8 +279,7 @@ use paseo_runtime_constants::system_parachain::AssetHubParaId;
 #[cfg(feature = "runtime-benchmarks")]
 use paseo_runtime_constants::system_parachain::ASSET_HUB_ID;
 use sp_runtime::{
-	traits::{ConstI8, ConstU16},
-	BoundedVec, DispatchResult, MultiSignature, MultiSigner, Percent,
+	traits::ConstI8, BoundedVec, DispatchResult, MultiSignature, MultiSigner, Percent,
 };
 use sp_statement_store::StatementAllowance;
 use verifiable::{ring::bandersnatch::BandersnatchVrfVerifiable, GenerateVerifiable};
@@ -814,16 +816,26 @@ impl indiv_pallet_score::Config for Runtime {
 }
 
 parameter_types! {
+	/// The hold reason of [`V2PlayDeposit`].
 	pub const PlayDepositReason: RuntimeHoldReason =
 		RuntimeHoldReason::Game(indiv_pallet_game::HoldReason::PlayDeposit);
-	pub const PlayDepositDefault: Balance = 2 * UNITS;
-	// TODO: Find a reasonable value
-	pub PlayerStatementLimit: StatementAllowance = StatementAllowance {
+	pub GameAirdropSource: AccountId = PalletId(*b"pop/gads").into_account_truncating();
+	/// The player allowance before `PlayerStatementLimit` became a dynamic parameter.
+	pub PlayerStatementLimitBeforeV2: StatementAllowance = StatementAllowance {
 		max_size: 1_000_000,
 		max_count: 1_000_000,
 	};
-	pub GameAirdropSource: AccountId = PalletId(*b"pop/gads").into_account_truncating();
 }
+
+/// The play deposit of storage version 2 of the game, which the game's migration to version 3
+/// releases.
+pub type V2PlayDeposit = HoldConsideration<
+	AccountId,
+	Balances,
+	PlayDepositReason,
+	sp_runtime::traits::Identity,
+	Balance,
+>;
 
 impl indiv_pallet_game::Config for Runtime {
 	const TESTNET: bool = true;
@@ -832,19 +844,8 @@ impl indiv_pallet_game::Config for Runtime {
 	type UnixTime = Timestamp;
 	type MaxRounds = ConstU32<3>;
 	type ManagerOrigin = EnsureRoot<Self::AccountId>;
-	type InviteIssuer = EnsureRoot<Self::AccountId>;
 	type EnsureLiteAlias = indiv_pallet_people_lite::EnsureLiteAliasInContext<Runtime>;
 	type NonPlayingKickoutTime = ConstU32<{ 90 * DAYS }>;
-	type NativeFungible = Balances;
-	type PlayDeposit = HoldConsideration<
-		AccountId,
-		Balances,
-		PlayDepositReason,
-		sp_runtime::traits::Identity,
-		Balance,
-	>;
-	type DefaultPlayDeposit = PlayDepositDefault;
-	type TicketSignature = MultiSignature;
 	// Weekly game cadence on devnet: 26 lets a single `schedule_games` sudo call queue
 	// ~6 months ahead, so the top-up keeper runs at most twice a year.
 	type MaxGameSchedules = ConstU32<26>;
@@ -854,7 +855,7 @@ impl indiv_pallet_game::Config for Runtime {
 	type MaxTenureThresholds = MaxTenureThresholds;
 	type DefaultTenureThresholds = DefaultTenureThresholds;
 	type DefaultPhaseDurations = GamePhaseDurations;
-	// Two 12-second jumps of the block timestamp. That covers the fewest steps a phase needs:
+	// Two 24-second jumps of the block timestamp. That covers the fewest steps a phase needs:
 	// `end_registration` then one `advance_shuffle` for the shuffle, `end_reporting` then two
 	// `process_players` for the player process.
 	type MinStepPhaseDuration = ConstU32<{ 2 * (SLOT_DURATION / 1_000) as u32 }>;
@@ -1045,7 +1046,7 @@ impl indiv_pallet_honour::benchmarking::BenchmarkHelper<Runtime> for HonourBench
 	}
 
 	fn seed_and_create_proof(
-		vote: &indiv_pallet_honour::VoteData,
+		contexts: &[Context],
 		message: &[u8],
 	) -> indiv_pallet_honour::RingProofOf<Runtime> {
 		use alloc::{vec, vec::Vec};
@@ -1090,7 +1091,6 @@ impl indiv_pallet_honour::benchmarking::BenchmarkHelper<Runtime> for HonourBench
 		let commitment = BandersnatchVrfVerifiable::open(domain, &member, ring_members.into_iter())
 			.expect("benchmark: commitment must open");
 
-		let contexts = vote.get_contexts();
 		let contexts: Vec<&[u8]> = contexts.iter().map(|c| &c[..]).collect();
 		let (proof, _) = BandersnatchVrfVerifiable::create_multi_context(
 			commitment, &secret, &contexts, message,
@@ -1401,25 +1401,18 @@ impl GamePalletBenchmarkHelper {
 impl
 	indiv_pallet_game::BenchmarkHelper<
 		Signature,
-		MultiSignature,
-		AccountId,
 		AccountId,
 		<Runtime as pallet_assets::Config>::AssetId,
 	> for GamePalletBenchmarkHelper
 {
+	type V2PlayDepositFootprint = Balance;
+	type V2PlayDeposit = V2PlayDeposit;
+
 	fn create_account(seed: u64) -> AccountId {
 		Self::create_account_id(seed)
 	}
 
 	fn sign_account(seed: u64, msg: &[u8]) -> Signature {
-		Self::sign(seed, msg)
-	}
-
-	fn create_ticket(seed: u64) -> AccountId {
-		Self::create_account_id(seed)
-	}
-
-	fn sign_ticket(seed: u64, msg: &[u8]) -> MultiSignature {
 		Self::sign(seed, msg)
 	}
 
@@ -1430,12 +1423,6 @@ impl
 	fn set_time(now: core::time::Duration) {
 		// We don't call `set_timestamp` directly because it triggers checks such as aura slot
 		pallet_timestamp::Now::<Runtime>::put(now.as_millis() as u64);
-	}
-
-	fn fund_account(acc: AccountId) {
-		use frame_support::traits::Currency;
-		let balance = 1_000_000_000_000_000u128;
-		let _ = Balances::make_free_balance_be(&acc, balance);
 	}
 
 	fn airdrop_asset_id() -> <Runtime as pallet_assets::Config>::AssetId {
@@ -1583,10 +1570,8 @@ impl indiv_pallet_people_lite::Config for Runtime {
 // `pallet_parameters` dynamic parameters, declared in `crate::parameters` with defaults
 // byte-identical to the values this block held. See that module.
 parameter_types! {
-	pub const MinUsernameLength: u32 = 6;
 	pub const PersonAuthDuration: u32 = 2 * 24 * 60 * 60; // 2 days
 	pub const MinPersonAuthUpdateInterval: u32 = 24 * 60 * 60; // 1 day
-	pub const MaxReservationQueueLength: u32 = 10;
 }
 
 impl indiv_pallet_resources::Config for Runtime {
@@ -1595,8 +1580,6 @@ impl indiv_pallet_resources::Config for Runtime {
 	// `NetworkSuffix` pallet, whose default is the shared `system-parachains-constants` value.
 	type Suffix = NetworkSuffix;
 	type MemberService = Members;
-	// `MaxUsernameLength` was removed from the pallet's `Config` in individuality v0.3.1.
-	type MinUsernameLength = MinUsernameLength;
 	type PersonAuthDuration = PersonAuthDuration;
 	type AccountsApiAllowance = AccountsApiAllowance;
 	type StmtStoreSlotsPerPeriod = StmtStoreSlotsPerPeriod;
@@ -1621,8 +1604,6 @@ impl indiv_pallet_resources::Config for Runtime {
 	type OnStmtStoreSlotCleared = ClearStmtStoreHolderUsage;
 	type LitePersonStatementLimit = LitePersonStatementLimit;
 	type PersonStatementLimit = PersonStatementLimit;
-	type MaxReservationQueueLength = MaxReservationQueueLength;
-	type ManagerOrigin = EnsureRoot<AccountId>;
 	type LongTermStoragePeriodDuration = LongTermStoragePeriodDuration;
 	type LongTermStorageGraceWindow = LongTermStorageGraceWindow;
 	type LongTermStorageClaimsPerPeriod = LongTermStorageClaimsPerPeriod;
@@ -1982,7 +1963,7 @@ impl indiv_pallet_coinage::Config for Runtime {
 	type WeightInfo = weights::indiv_pallet_coinage::WeightInfo<Runtime>;
 	#[cfg(feature = "runtime-benchmarks")]
 	type BenchmarkHelper = CoinageBenchHelper;
-	type MaximumAge = ConstU16<16>;
+	type MaximumAge = CoinageMaximumAge;
 	type NativeFungible = Balances;
 	// Widened from `AssetsWithHolder`; see `NativeAndAssets` above.
 	type Fungibles = NativeAndAssets;
@@ -2016,18 +1997,19 @@ impl indiv_pallet_coinage::Config for Runtime {
 	// COMPILE — they would just mean 0.0002 PAS and 0.00005 PAS, far below any real unload fee,
 	// giving every person and lite person ZERO free unloads with no error anywhere.
 	//
-	// The values below are upstream's. They are NOT a translation of Paseo's old economics:
-	// Paseo's people:lite ratio was 4:1 ($2.00 / $0.50); upstream's is 2:1. Nobody has
-	// calibrated a PAS-denominated free-unload budget for Paseo. MUST be sanity-checked
-	// against the actual native unload fee before enactment.
+	// The defaults (`parameters::dynamic_params::coinage`) are upstream's. They are NOT a
+	// translation of Paseo's old economics: Paseo's people:lite ratio was 4:1 ($2.00 / $0.50);
+	// upstream's is 2:1. Nobody has calibrated a PAS-denominated free-unload budget for Paseo.
+	// MUST be sanity-checked against the actual native unload fee; governance can now adjust
+	// them through `pallet_parameters`.
 	// ####################################################################################
-	// Allowance of 20 whole native tokens per period (fee is dynamic based on multiplier).
-	type UnloadTokenAllowancePerTimePeriodForPeople = ConstU128<{ 20 * UNITS }>;
-	// Allowance of 10 whole native tokens per period (fee is dynamic based on multiplier).
-	type UnloadTokenAllowancePerTimePeriodForLitePeople = ConstU128<{ 10 * UNITS }>;
-	// Bumped temporarily; revisit once the wallet handles `maxFee` and the
+	type UnloadTokenAllowancePerTimePeriodForPeople =
+		CoinageUnloadTokenAllowancePerTimePeriodForPeople;
+	type UnloadTokenAllowancePerTimePeriodForLitePeople =
+		CoinageUnloadTokenAllowancePerTimePeriodForLitePeople;
+	// Default bumped temporarily; revisit once the wallet handles `maxFee` and the
 	// "user ran out of free unloads" UX.
-	type MaxFreeUnloadTokensPerTimePeriod = ConstU32<1000>;
+	type MaxFreeUnloadTokensPerTimePeriod = CoinageMaxFreeUnloadTokensPerTimePeriod;
 	// Replaces the separate `LitePeopleProof` / `PeopleProof` pair.
 	type MembershipProof = People;
 	// Bound to the on-chain AMM, as both reference integrations do: individuality v0.3.1's
@@ -2307,7 +2289,6 @@ fn stmt_store_replacement_fee() -> Balance {
 			indiv_pallet_people::extension::AsPerson::<Runtime>::new(None),
 			indiv_pallet_proof_of_ink::extension::AsProofOfInkParticipant::<Runtime>::new(None),
 			indiv_pallet_score::ScoreAsParticipant::<Runtime>::new(None),
-			indiv_pallet_game::GameAsInvited::<Runtime>::new(None),
 			indiv_pallet_people_lite::extension::PeopleLiteAuth::<Runtime>::new(None),
 			indiv_pallet_members::extension::AsMember::<Runtime>::new(None),
 			indiv_pallet_coinage::extension::AsCoinage::<Runtime>::new(None),
@@ -2434,6 +2415,7 @@ impl ContainsPair<RestrictedEntity, RuntimeCall> for OperationAllowedOneTimeExce
 						RuntimeCall::Game(sign_up_with_account { .. }) |
 						RuntimeCall::Game(report { .. }) |
 						RuntimeCall::Game(claim_tenure_credits { .. }) |
+						RuntimeCall::Game(unregister { .. }) |
 						RuntimeCall::Game(offboard { .. }) |
 						RuntimeCall::Game(claim_airdrop { .. })
 				)

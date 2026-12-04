@@ -284,13 +284,12 @@ fn the_transaction_extension_pipelines_are_the_expected_ones() {
 		"StorageWeightReclaim",
 	];
 
-	const V1_PIPELINE: [&str; 23] = [
+	const V1_PIPELINE: [&str; 22] = [
 		"UnitTransactionExtension",
 		"VerifyMultiSignature",
 		"AsPerson",
 		"AsProofOfInkParticipant",
 		"ScoreAsParticipant",
-		"GameAsInvited",
 		"PeopleLiteAuth",
 		"AsMember",
 		"AsCoinage",
