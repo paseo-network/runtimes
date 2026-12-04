@@ -143,6 +143,10 @@ pub type MbmMigrations = (
 	// Single use! - remove once the upgrade carrying it is live. Turns every `Honour::Points`
 	// record into `PointInfo::Active` and bumps `Honour` to storage version 1.
 	indiv_pallet_honour::migration::v1::MigratePointsToActive<Runtime>,
+	// Single use! - remove once the upgrade carrying it is live. Records the current statement
+	// limit as the granted allowance of every `Resources::Consumers` entry and bumps `Resources`
+	// to storage version 2. Must run after `RecordGrantedAllowances` (version 1).
+	indiv_pallet_resources::migration::v2::RecordConsumerAllowances<Runtime>,
 );
 
 fn reserve_data_for(asset_id: &Location) -> Option<ForeignAssetReserveData> {
