@@ -263,9 +263,8 @@ pub const VERSION: RuntimeVersion = RuntimeVersion {
 	system_version: 1,
 };
 
-/// TODO: Uncomment me after 2.3.1 is on chain
-/// pub const SLOT_DURATION: u64 = 24_000;
-pub use system_parachains_constants::SLOT_DURATION;
+/// The Aura slot duration in milliseconds. One collator authors every block in a 24s slot.
+pub const SLOT_DURATION: u64 = 24_000;
 
 parameter_types! {
 	pub const Version: RuntimeVersion = VERSION;
