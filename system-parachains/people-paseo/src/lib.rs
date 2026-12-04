@@ -262,7 +262,12 @@ pub const VERSION: RuntimeVersion = RuntimeVersion {
 	// BUMPED 5 -> 6 (individuality-community#284): the `GameAsInvited` extension left the V1
 	// pipeline, which changes the extension tuple every signer builds, and the game invite and
 	// deposit calls were removed.
-	transaction_version: 6,
+	//
+	// BUMPED 6 -> 7 (individuality-community#129): usernames were removed, which changes the
+	// encoding of `Resources::register_lite_person`, `Resources::register_person` and
+	// `PeopleLite::register_with_fee`, and removes `Resources::remove_expired_username_reservation`
+	// and `Resources::set_username_reservation_duration`.
+	transaction_version: 7,
 	system_version: 1,
 };
 

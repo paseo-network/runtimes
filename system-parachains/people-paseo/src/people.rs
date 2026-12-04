@@ -1568,10 +1568,8 @@ impl indiv_pallet_people_lite::Config for Runtime {
 // `pallet_parameters` dynamic parameters, declared in `crate::parameters` with defaults
 // byte-identical to the values this block held. See that module.
 parameter_types! {
-	pub const MinUsernameLength: u32 = 6;
 	pub const PersonAuthDuration: u32 = 2 * 24 * 60 * 60; // 2 days
 	pub const MinPersonAuthUpdateInterval: u32 = 24 * 60 * 60; // 1 day
-	pub const MaxReservationQueueLength: u32 = 10;
 }
 
 impl indiv_pallet_resources::Config for Runtime {
@@ -1580,8 +1578,6 @@ impl indiv_pallet_resources::Config for Runtime {
 	// `NetworkSuffix` pallet, whose default is the shared `system-parachains-constants` value.
 	type Suffix = NetworkSuffix;
 	type MemberService = Members;
-	// `MaxUsernameLength` was removed from the pallet's `Config` in individuality v0.3.1.
-	type MinUsernameLength = MinUsernameLength;
 	type PersonAuthDuration = PersonAuthDuration;
 	type AccountsApiAllowance = AccountsApiAllowance;
 	type StmtStoreSlotsPerPeriod = StmtStoreSlotsPerPeriod;
@@ -1606,8 +1602,6 @@ impl indiv_pallet_resources::Config for Runtime {
 	type OnStmtStoreSlotCleared = ClearStmtStoreHolderUsage;
 	type LitePersonStatementLimit = LitePersonStatementLimit;
 	type PersonStatementLimit = PersonStatementLimit;
-	type MaxReservationQueueLength = MaxReservationQueueLength;
-	type ManagerOrigin = EnsureRoot<AccountId>;
 	type LongTermStoragePeriodDuration = LongTermStoragePeriodDuration;
 	type LongTermStorageGraceWindow = LongTermStorageGraceWindow;
 	type LongTermStorageClaimsPerPeriod = LongTermStorageClaimsPerPeriod;

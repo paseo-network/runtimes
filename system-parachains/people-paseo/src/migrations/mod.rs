@@ -146,9 +146,10 @@ pub type MbmMigrations = (
 	// Single use! - remove once the upgrade carrying it is live. Turns every `Honour::Points`
 	// record into `PointInfo::Active` and bumps `Honour` to storage version 1.
 	indiv_pallet_honour::migration::v1::MigratePointsToActive<Runtime>,
-	// Single use! - remove once the upgrade carrying it is live. Records the current statement
-	// limit as the granted allowance of every `Resources::Consumers` entry and bumps `Resources`
-	// to storage version 2. Must run after `RecordGrantedAllowances` (version 1).
+	// Single use! - remove once the upgrade carrying it is live. Removes the `Resources` username
+	// storage, rewrites every `Resources::Consumers` entry without its usernames and with the
+	// current statement limit as its granted allowance, and bumps `Resources` to storage version
+	// 2. Must run after `RecordGrantedAllowances` (version 1).
 	indiv_pallet_resources::migration::v2::RecordConsumerAllowances<Runtime>,
 	// Single use! - remove once the upgrade carrying it is live, with `people::V2PlayDeposit`,
 	// `people::PlayDepositReason` and the items in the code debt of `indiv_pallet_game`.
