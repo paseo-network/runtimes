@@ -21,8 +21,8 @@ use crate::parameters::{
 	LongTermStorageAllowanceForPeople, LongTermStorageClaimsPerPeriod, LongTermStorageCleanupLimit,
 	LongTermStorageGraceWindow, LongTermStoragePeriodDuration, MaxLitePeople,
 	NotificationAllowance, NotificationPeriodDuration, NotificationSlotsPerPeriod,
-	PeopleAirdropsPrizeSource, PersonStatementLimit, StmtStoreCleanupLimit, StmtStoreGraceWindow,
-	StmtStoreSlotsPerPeriod,
+	PeopleAirdropsPrizeSource, PersonStatementLimit, PlayerStatementLimit, StmtStoreCleanupLimit,
+	StmtStoreGraceWindow, StmtStoreSlotsPerPeriod,
 };
 use codec::{Decode, Encode, MaxEncodedLen};
 use enumflags2::{bitflags, BitFlags};
@@ -817,12 +817,12 @@ parameter_types! {
 	pub const PlayDepositReason: RuntimeHoldReason =
 		RuntimeHoldReason::Game(indiv_pallet_game::HoldReason::PlayDeposit);
 	pub const PlayDepositDefault: Balance = 2 * UNITS;
-	// TODO: Find a reasonable value
-	pub PlayerStatementLimit: StatementAllowance = StatementAllowance {
+	pub GameAirdropSource: AccountId = PalletId(*b"pop/gads").into_account_truncating();
+	/// The player allowance before `PlayerStatementLimit` became a dynamic parameter.
+	pub PlayerStatementLimitBeforeV2: StatementAllowance = StatementAllowance {
 		max_size: 1_000_000,
 		max_count: 1_000_000,
 	};
-	pub GameAirdropSource: AccountId = PalletId(*b"pop/gads").into_account_truncating();
 }
 
 impl indiv_pallet_game::Config for Runtime {
