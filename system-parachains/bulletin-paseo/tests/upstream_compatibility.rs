@@ -4,10 +4,14 @@
 //! Compatibility with individuality-community v0.3.0 and the current Bulletin state.
 
 use bulletin_paseo_runtime::{
-	xcm_config::XcmConfig, DataRenewal, Executive, Runtime, RuntimeCall, RuntimeGenesisConfig,
-	System, TransactionStorage, XcmpQueue,
+	xcm_config::XcmConfig, DataRenewal, Executive, ParachainSystem, Runtime, RuntimeCall,
+	RuntimeGenesisConfig, System, TransactionStorage, XcmpQueue,
 };
 use codec::Encode;
+use cumulus_pallet_parachain_system::{
+	parachain_inherent::{InboundHrmpMessageId, InboundMessageId},
+	LastProcessedHrmpMessage,
+};
 use frame_support::{assert_ok, storage::storage_prefix, traits::StorageVersion};
 use pallet_bulletin_data_renewal::{PermanentStorageUsed, RenewalData, Renewals};
 use pallet_bulletin_transaction_storage::{AuthorizationScope, Authorizations};
@@ -111,6 +115,13 @@ fn runtime_upgrade_preserves_current_storage() {
 		StorageVersion::new(5).put::<TransactionStorage>();
 		StorageVersion::new(1).put::<DataRenewal>();
 		StorageVersion::new(7).put::<XcmpQueue>();
+		// stable2611 adds the sender to HRMP message identifiers. Seed the deployed V3 layout
+		// so the Executive must run the V4 migration before the new pallet reads this key.
+		StorageVersion::new(3).put::<ParachainSystem>();
+		let last_hrmp_message = InboundMessageId { sent_at: 321, reverse_idx: 123 };
+		cumulus_pallet_parachain_system::migration::v3::LastProcessedHrmpMessage::<Runtime>::put(
+			last_hrmp_message.clone(),
+		);
 		let renewal = RenewalData { account: who, recurring: true, paid: false };
 		Renewals::<Runtime>::insert([0x22; 32], &renewal);
 		PermanentStorageUsed::<Runtime>::put(1024);
@@ -126,6 +137,11 @@ fn runtime_upgrade_preserves_current_storage() {
 
 		for _ in 0..2 {
 			Executive::execute_on_runtime_upgrade();
+			assert_eq!(StorageVersion::get::<ParachainSystem>(), StorageVersion::new(4));
+			assert_eq!(
+				LastProcessedHrmpMessage::<Runtime>::get(),
+				Some(InboundHrmpMessageId::Generic(last_hrmp_message.clone()))
+			);
 			assert_eq!(StorageVersion::get::<TransactionStorage>(), StorageVersion::new(5));
 			assert_eq!(StorageVersion::get::<DataRenewal>(), StorageVersion::new(1));
 			assert_eq!(StorageVersion::get::<XcmpQueue>(), StorageVersion::new(7));
